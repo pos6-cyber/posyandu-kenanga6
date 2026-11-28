@@ -20,3 +20,6 @@
 
 ## C. Uji cepat
 Login → ganti password (menu Unduh) → unggah 1 KK → cek sheet `KK` & `Warga` terisi → unggah KK yang sama → pastikan tidak ada NIK ganda → catat imunisasi → unduh Excel.
+
+## D. Pembaruan: kolom Agama
+Jika database sudah dibuat dari versi sebelumnya: tempel Kode.gs baru → jalankan fungsi `migrasiAgama` **sekali** → Deploy → Manage deployments → ✏️ → **New version**. Lalu isi/ubah `OCR_MODEL` = `gemini-3.8-flash` di Script Properties bila belum.

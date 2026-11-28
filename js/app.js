@@ -96,7 +96,7 @@ function aSaveKK(d) {
   ex >= 0 ? S.d.KK[ex] = row : S.d.KK.push(row);
   d.anggota.forEach(a => {
     const i = S.d.Warga.findIndex(w => w.nik === a.nik), l = i >= 0 ? S.d.Warga[i] : {};
-    const w = { nik: a.nik, no_kk: k.no_kk, nama: a.nama, jenis_kelamin: a.jenis_kelamin, tempat_lahir: a.tempat_lahir, tanggal_lahir: a.tanggal_lahir, hubungan_keluarga: a.hubungan_keluarga, nama_ayah: a.nama_ayah || '', nama_ibu: a.nama_ibu || '', nik_ayah: a.nik_ayah || '', nik_ibu: a.nik_ibu || '', no_hp: l.no_hp || '', status_hamil: l.status_hamil || 'Tidak', tgl_diubah: now() };
+    const w = { nik: a.nik, no_kk: k.no_kk, nama: a.nama, jenis_kelamin: a.jenis_kelamin, tempat_lahir: a.tempat_lahir, tanggal_lahir: a.tanggal_lahir, hubungan_keluarga: a.hubungan_keluarga || l.hubungan_keluarga || '', agama: a.agama || l.agama || '', nama_ayah: a.nama_ayah || '', nama_ibu: a.nama_ibu || '', nik_ayah: a.nik_ayah || '', nik_ibu: a.nik_ibu || '', no_hp: l.no_hp || '', status_hamil: l.status_hamil || 'Tidak', tgl_diubah: now() };
     i >= 0 ? S.d.Warga[i] = w : S.d.Warga.push(w);
   });
 }
@@ -194,12 +194,12 @@ R.detail = el => {
   const tab = R.tab || 'diri', ibu = w.jenis_kelamin === 'P' && (w.bln || 0) >= 180, anak = w.bln != null && w.bln < BATAS_IMUN_BLN;
   const k = X.k.get(w.no_kk) || {}, kel = S.d.Warga.filter(x => x.no_kk === w.no_kk);
   let isi = '';
-  if (tab === 'diri') isi = `<div class="card"><b>${esc(w.nama)}</b> ${tags(w)}<small>${fUmur(w.bln)} · ${w.jenis_kelamin === 'P' ? 'Perempuan' : 'Laki-laki'} · ${esc(w.hubungan_keluarga)}</small>
+  if (tab === 'diri') isi = `<div class="card"><b>${esc(w.nama)}</b> ${tags(w)}<small>${fUmur(w.bln)} · ${w.jenis_kelamin === 'P' ? 'Perempuan' : 'Laki-laki'} · ${esc(w.agama || '-')}</small>
     <p class="f">NIK</p>${w.nik}<p class="f">No. KK</p>${w.no_kk}<p class="f">Tempat, tanggal lahir</p>${esc(w.tempat_lahir)}, ${fTgl(w.tanggal_lahir)}
-    <p class="f">Ayah / Ibu</p>${esc(w.nama_ayah || '-')} / ${esc(w.nama_ibu || '-')}<p class="f">Alamat</p>${esc(k.alamat || '-')}
+    <p class="f">Agama</p>${esc(w.agama || '-')}<p class="f">Ayah / Ibu</p>${esc(w.nama_ayah || '-')} / ${esc(w.nama_ibu || '-')}
     <p class="f">No. HP</p><input id="hp" type="tel" value="${esc(w.no_hp)}" placeholder="08…"><button class="btn o s" data-a="hp">Simpan No. HP</button></div>
     <div class="card"><p class="f">RT domisili</p><div class="chips">${['1', '2', '3', '4'].map(r => `<button class="chip ${k.rt === r ? 'on' : ''}" data-a="setrt" data-r="${r}">RT 0${r}</button>`).join('')}</div></div>
-    <div class="card"><b>Anggota KK (${kel.length})</b>${kel.map(x => `<div class="row" data-a="buka" data-n="${x.nik}"><div>${esc(x.nama)}<small>${esc(x.hubungan_keluarga)}</small></div>${tags(x)}</div>`).join('')}</div>
+    <div class="card"><b>Anggota KK (${kel.length})</b>${kel.map(x => `<div class="row" data-a="buka" data-n="${x.nik}"><div>${esc(x.nama)}<small>${esc(x.hubungan_keluarga || '')}</small></div>${tags(x)}</div>`).join('')}</div>
     <button class="btn d" data-a="delw">Hapus warga ini</button>`;
   else if (tab === 'imun') isi = imunForm(w);
   else { const h = X.hamil.get(w.nik); isi = `<div class="card">${h ? `<b>🤰 Sedang hamil</b><p class="f">HPHT</p>${fTgl(h.hpht)}<p class="f">Usia kehamilan</p>${Math.floor((new Date(hariIni()) - new Date(h.hpht)) / (7 * 864e5))} minggu<p class="f">Perkiraan lahir (HPL)</p>${fTgl(h.hpl)}<br><br><button class="btn d" data-a="selesaiHamil">Kehamilan selesai</button>`
@@ -231,40 +231,44 @@ R.unggah = el => {
 };
 function formKK(el) {
   const d = U.d, bad = (v, t) => t === 'n' ? !is16(v) : t === 'd' ? !/^\d{4}-\d\d-\d\d$/.test(v) : !String(v).trim(), c = (v, t) => bad(v, t) ? 'bad' : '';
-  const ada = X.k.get(d.kk.no_kk);
+  const ada = X.k.get(d.kk.no_kk), dws = a => (umur(a.tanggal_lahir) || 0) >= 180;
+  const ibu = d.anggota.filter(a => a.jenis_kelamin === 'P' && dws(a)), ayah = d.anggota.filter(a => a.jenis_kelamin === 'L' && dws(a));
+  const opsi = (L, v) => '<option value="">— pilih —</option>' + L.filter(x => is16(x.nik)).map(x => `<option value="${x.nik}" ${x.nik === v ? 'selected' : ''}>${esc(x.nama)}</option>`).join('');
+  const agm = v => (AGAMA.includes(v) || !v ? AGAMA : [...AGAMA, v]).map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('');
   el.innerHTML = `${ada ? `<div class="card" style="background:var(--b2)"><b>KK sudah terdaftar</b><small>Anggota baru akan ditambahkan tanpa duplikasi NIK. Data lama (HPHT, imunisasi) tetap aman.</small></div>` : ''}
   <div class="card"><b>Informasi dokumen</b><p class="f ${c(d.kk.no_kk, 'n')}">Nomor KK (16 digit)</p><input class="${c(d.kk.no_kk, 'n')}" inputmode="numeric" data-k="no_kk" value="${esc(d.kk.no_kk)}">
-  <p class="f">Kepala keluarga</p><input data-k="kepala_keluarga" value="${esc(d.kk.kepala_keluarga)}"><p class="f">Alamat</p><input data-k="alamat" value="${esc(d.kk.alamat)}">
+  <p class="f">Kepala keluarga</p><input data-k="kepala_keluarga" value="${esc(d.kk.kepala_keluarga)}">
   <p class="f ${d.kk.rt ? '' : 'bad'}">Pilih RT domisili * (wajib, tidak dibaca dari foto)</p><div class="rt">${['1', '2', '3', '4'].map(r => `<button class="chip ${d.kk.rt === r ? 'on' : ''}" data-a="urt" data-r="${r}">RT 0${r}</button>`).join('')}</div></div>
   <h3>Anggota keluarga (${d.anggota.length})</h3>
-  ${d.anggota.map((a, i) => `<div class="card"><div style="display:flex;justify-content:space-between"><b>#${i + 1}</b><a data-a="hapusa" data-i="${i}" style="color:var(--r)">Hapus</a></div>
-  <p class="f ${c(a.nama)}">Nama</p><input class="${c(a.nama)}" data-i="${i}" data-k="nama" value="${esc(a.nama)}"><p class="f ${c(a.nik, 'n')}">NIK (16 digit)</p><input class="${c(a.nik, 'n')}" inputmode="numeric" data-i="${i}" data-k="nik" value="${esc(a.nik)}">
+  ${d.anggota.map((a, i) => { const b = umur(a.tanggal_lahir), anak = b != null && b < 180; return `<div class="card"><div style="display:flex;justify-content:space-between"><b>#${i + 1}</b><a data-a="hapusa" data-i="${i}" style="color:var(--r)">Hapus</a></div>
+  <p class="f ${c(a.nama)}">Nama lengkap</p><input class="${c(a.nama)}" data-i="${i}" data-k="nama" value="${esc(a.nama)}"><p class="f ${c(a.nik, 'n')}">NIK (16 digit)</p><input class="${c(a.nik, 'n')}" inputmode="numeric" data-i="${i}" data-k="nik" value="${esc(a.nik)}">
   <p class="f">Jenis kelamin</p><select data-i="${i}" data-k="jenis_kelamin"><option ${a.jenis_kelamin === 'L' ? 'selected' : ''}>L</option><option ${a.jenis_kelamin === 'P' ? 'selected' : ''}>P</option></select>
   <p class="f">Tempat lahir</p><input data-i="${i}" data-k="tempat_lahir" value="${esc(a.tempat_lahir)}"><p class="f ${c(a.tanggal_lahir, 'd')}">Tanggal lahir</p><input type="date" class="${c(a.tanggal_lahir, 'd')}" data-i="${i}" data-k="tanggal_lahir" value="${esc(a.tanggal_lahir)}">
-  <p class="f">Hubungan keluarga</p><input data-i="${i}" data-k="hubungan_keluarga" value="${esc(a.hubungan_keluarga)}"></div>`).join('')}
+  <p class="f">Agama</p><select data-i="${i}" data-k="agama"><option value="">— pilih —</option>${agm(a.agama)}</select>
+  ${anak ? `<p class="f ${b < 12 && !a.nik_ibu ? 'bad' : ''}">Ibu (agar status Busui terdeteksi)</p><select data-i="${i}" data-k="nik_ibu">${opsi(ibu, a.nik_ibu)}</select><p class="f">Ayah</p><select data-i="${i}" data-k="nik_ayah">${opsi(ayah, a.nik_ayah)}</select>` : ''}</div>`; }).join('')}
   <button class="btn o" data-a="tambaha">+ Tambah anggota manual</button><br><button class="btn" data-a="tinjau">Tinjau & Simpan →</button>`;
 }
-function linkOrtu(A) {
-  const cari = n => n && A.find(a => a.nama.trim().toUpperCase() === n.trim().toUpperCase()), H_ = a => a.hubungan_keluarga.toUpperCase();
-  const kepala = A.find(a => H_(a).includes('KEPALA')), istri = A.find(a => H_(a).includes('ISTRI')), suami = A.find(a => H_(a).includes('SUAMI'));
+const normAgama = s => { const t = String(s || '').trim(), l = t.toLowerCase(); return AGAMA.find(x => l.startsWith(x.toLowerCase())) || t; };
+function autoOrtu(A) {
+  const dws = a => (umur(a.tanggal_lahir) || 0) >= 180, ibu = A.filter(a => a.jenis_kelamin === 'P' && dws(a)), ayah = A.filter(a => a.jenis_kelamin === 'L' && dws(a));
+  const kepala = A.find(a => a.hubungan_keluarga === 'KEPALA KELUARGA');
   A.forEach(a => {
-    if (!H_(a).includes('ANAK')) return;
-    const m = cari(a.nama_ibu) || (kepala && kepala.jenis_kelamin === 'P' ? kepala : istri), f = cari(a.nama_ayah) || (kepala && kepala.jenis_kelamin === 'L' ? kepala : suami);
-    a.nik_ibu = m ? m.nik : ''; a.nik_ayah = f ? f.nik : '';
-    if (m && !a.nama_ibu) a.nama_ibu = m.nama; if (f && !a.nama_ayah) a.nama_ayah = f.nama;
+    const b = umur(a.tanggal_lahir); if (b == null || b >= 180) return;
+    if (!a.nik_ibu && ibu.length === 1) a.nik_ibu = ibu[0].nik;
+    if (!a.nik_ayah) { if (kepala && kepala.jenis_kelamin === 'L' && dws(kepala)) a.nik_ayah = kepala.nik; else if (ayah.length === 1) a.nik_ayah = ayah[0].nik; }
   });
 }
 function diff() {
   const r = { baru: 0, upd: 0, tetap: 0 };
   U.d.anggota.forEach(a => {
     const w = X.w.get(a.nik);
-    if (!w) r.baru++; else if (['nama', 'jenis_kelamin', 'tempat_lahir', 'tanggal_lahir', 'hubungan_keluarga'].some(f => w[f] !== a[f])) r.upd++; else r.tetap++;
+    if (!w) r.baru++; else if (['nama', 'jenis_kelamin', 'tempat_lahir', 'tanggal_lahir', 'agama'].some(f => w[f] !== a[f])) r.upd++; else r.tetap++;
   });
   return r;
 }
 function ringkas(el) {
-  const r = diff();
-  el.innerHTML = `<div class="card"><b>Ringkasan perubahan</b><p><span class="tag t-baru">${r.baru} baru</span><span class="tag t-upd">${r.upd} diperbarui</span><span class="tag t-tetap">${r.tetap} tidak berubah</span></p><p class="muted">KK ${U.d.kk.no_kk} · RT 0${U.d.kk.rt} · ${U.d.anggota.length} jiwa. Anggota yang tidak ada di foto tidak dihapus.</p></div>
+  const r = diff(), tanpa = U.d.anggota.filter(a => { const b = umur(a.tanggal_lahir); return b != null && b < 12 && !a.nik_ibu; }).length;
+  el.innerHTML = `<div class="card"><b>Ringkasan perubahan</b><p><span class="tag t-baru">${r.baru} baru</span><span class="tag t-upd">${r.upd} diperbarui</span><span class="tag t-tetap">${r.tetap} tidak berubah</span></p><p class="muted">KK ${U.d.kk.no_kk} · RT 0${U.d.kk.rt} · ${U.d.anggota.length} jiwa. Anggota yang tidak ada di foto tidak dihapus.</p>${tanpa ? `<p class="err">⚠️ ${tanpa} bayi (&lt;1 th) belum dipilih ibunya, jadi status Busui tidak terdeteksi. Kembali ke formulir untuk memilih.</p>` : ''}</div>
   <button class="btn" data-a="simpankk">💾 Simpan</button><br><button class="btn o" data-a="kembali">← Kembali ke formulir</button>`;
 }
 function compress(f) {
@@ -340,22 +344,24 @@ const A = {
     U.step = 2; tampil();
     try {
       const r = await api('ocr', { img: U.img }); if (!r.success) throw new Error(r.message);
-      const h = r.hasil, ang = (h.anggota || []).map(a => ({ nik: String(a.nik || '').replace(/\D/g, ''), nama: a.nama || '', jenis_kelamin: a.jenis_kelamin === 'P' ? 'P' : 'L', tempat_lahir: a.tempat_lahir || '', tanggal_lahir: a.tanggal_lahir || '', hubungan_keluarga: a.hubungan_keluarga || '', nama_ayah: a.nama_ayah || '', nama_ibu: a.nama_ibu || '', nik_ayah: '', nik_ibu: '' }));
-      const kk = X.k.get(String(h.no_kk || '').replace(/\D/g, ''));
-      U.d = { kk: { no_kk: String(h.no_kk || '').replace(/\D/g, ''), kepala_keluarga: h.kepala_keluarga || '', alamat: h.alamat || '', rt: kk ? kk.rt : '' }, anggota: ang };
+      const h = r.hasil, t = x => String(x || '').trim(), nk = String(h.no_kk || '').replace(/\D/g, ''), kk = X.k.get(nk), kepala = t(h.kepala_keluarga);
+      const ang = (h.anggota || []).map(a => { const nik = String(a.nik || '').replace(/\D/g, ''), l = X.w.get(nik) || {}; return { nik, nama: t(a.nama), jenis_kelamin: a.jenis_kelamin === 'P' ? 'P' : 'L', tempat_lahir: t(a.tempat_lahir), tanggal_lahir: t(a.tanggal_lahir), agama: normAgama(a.agama), hubungan_keluarga: l.hubungan_keluarga || '', nama_ayah: l.nama_ayah || '', nama_ibu: l.nama_ibu || '', nik_ayah: l.nik_ayah || '', nik_ibu: l.nik_ibu || '' }; });
+      ang.forEach(a => { if (!a.hubungan_keluarga && kepala && a.nama.toUpperCase() === kepala.toUpperCase()) a.hubungan_keluarga = 'KEPALA KELUARGA'; });
+      autoOrtu(ang);
+      U.d = { kk: { no_kk: nk, kepala_keluarga: kepala, alamat: kk ? kk.alamat : '', rt: kk ? kk.rt : '' }, anggota: ang };
       U.step = 3;
     } catch (e) { if (e.message !== 'AUTH') { toast('Gagal membaca: ' + e.message, 1); U.step = 1; } }
     tampil();
   },
   urt: b => { U.d.kk.rt = b.dataset.r; tampil(); },
   hapusa: b => { U.d.anggota.splice(+b.dataset.i, 1); tampil(); },
-  tambaha: () => { U.d.anggota.push({ nik: '', nama: '', jenis_kelamin: 'L', tempat_lahir: '', tanggal_lahir: '', hubungan_keluarga: 'ANAK', nama_ayah: '', nama_ibu: '', nik_ayah: '', nik_ibu: '' }); tampil(); },
+  tambaha: () => { U.d.anggota.push({ nik: '', nama: '', jenis_kelamin: 'L', tempat_lahir: '', tanggal_lahir: '', hubungan_keluarga: '', agama: '', nama_ayah: '', nama_ibu: '', nik_ayah: '', nik_ibu: '' }); tampil(); },
   tinjau: () => {
     const d = U.d; if (!is16(d.kk.no_kk)) return toast('Nomor KK harus 16 digit', 1); if (!d.kk.rt) return toast('Pilih RT dulu', 1);
     if (!d.anggota.length) return toast('Belum ada anggota', 1);
     if (d.anggota.some(a => !is16(a.nik) || !a.nama.trim())) return toast('Periksa kolom merah (NIK 16 digit & nama)', 1);
     if (new Set(d.anggota.map(a => a.nik)).size !== d.anggota.length) return toast('Ada NIK ganda dalam KK ini', 1);
-    linkOrtu(d.anggota); U.step = 4; tampil();
+    d.anggota.forEach(a => { const m = d.anggota.find(x => x.nik === a.nik_ibu), f = d.anggota.find(x => x.nik === a.nik_ayah); a.nama_ibu = m ? m.nama : a.nama_ibu; a.nama_ayah = f ? f.nama : a.nama_ayah; }); U.step = 4; tampil();
   },
   kembali: () => { U.step = 3; tampil(); },
   simpankk: () => { aksi('saveKK', { kk: U.d.kk, anggota: U.d.anggota }, U.img); U = { step: 0, img: null, d: null }; toast('Tersimpan · menyinkron di latar belakang'); go('warga'); },
