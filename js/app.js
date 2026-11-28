@@ -347,7 +347,7 @@ const A = {
   baca: async () => {
     U.step = 2; tampil();
     try {
-      const r = await api('ocr', { img: U.img }, 90000); if (!r.success) throw new Error(r.message);
+      const r = await api('ocr', { img: U.img }, 120000); if (!r.success) throw new Error(r.message);
       const h = r.hasil, t = x => String(x || '').trim(), nk = String(h.no_kk || '').replace(/\D/g, ''), kk = X.k.get(nk), kepala = t(h.kepala_keluarga);
       const ang = (h.anggota || []).map(a => { const nik = String(a.nik || '').replace(/\D/g, ''), l = X.w.get(nik) || {}; return { nik, nama: t(a.nama), jenis_kelamin: a.jenis_kelamin === 'P' ? 'P' : 'L', tempat_lahir: t(a.tempat_lahir), tanggal_lahir: t(a.tanggal_lahir), agama: normAgama(a.agama), hubungan_keluarga: l.hubungan_keluarga || '', nama_ayah: l.nama_ayah || '', nama_ibu: l.nama_ibu || '', nik_ayah: l.nik_ayah || '', nik_ibu: l.nik_ibu || '' }; });
       ang.forEach(a => { if (!a.hubungan_keluarga && kepala && a.nama.toUpperCase() === kepala.toUpperCase()) a.hubungan_keluarga = 'KEPALA KELUARGA'; });
