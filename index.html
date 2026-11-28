@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d5fc4">
+<title>Posyandu Kenanga 6</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<section id="p-login" class="login" hidden>
+  <div class="login-card">
+    <div class="logo">🩺</div>
+    <h1>Posyandu Kenanga 6</h1>
+    <p class="muted">Masuk untuk mengelola data warga</p>
+    <input id="lu" placeholder="Username" autocomplete="username" autocapitalize="none">
+    <input id="lp" type="password" placeholder="Password" autocomplete="current-password">
+    <button class="btn" data-a="login" id="btnLogin">Masuk</button>
+    <p id="lerr" class="err"></p>
+  </div>
+</section>
+
+<div id="app" hidden>
+  <header>
+    <div><b id="hTitle">Posyandu Kenanga 6</b><small id="hSub">Beranda</small></div>
+    <span id="sync" class="pill ok">Siaga</span>
+  </header>
+  <main>
+    <section id="p-beranda"></section>
+    <section id="p-warga" hidden></section>
+    <section id="p-detail" hidden></section>
+    <section id="p-unggah" hidden></section>
+    <section id="p-imun" hidden></section>
+    <section id="p-unduh" hidden></section>
+  </main>
+  <nav>
+    <a href="#beranda" data-n="beranda"><i>🏠</i>Beranda</a>
+    <a href="#warga" data-n="warga"><i>👥</i>Warga</a>
+    <a href="#unggah" data-n="unggah" class="fab"><i>📷</i>Unggah KK</a>
+    <a href="#imun" data-n="imun"><i>💉</i>Imunisasi</a>
+    <a href="#unduh" data-n="unduh"><i>⬇️</i>Unduh</a>
+  </nav>
+</div>
+<div id="toast"></div>
+<input type="file" id="fCam" accept="image/*" capture="environment" hidden>
+<input type="file" id="fGal" accept="image/*" hidden>
+<script src="js/config.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
