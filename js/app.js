@@ -42,9 +42,13 @@ function reindex() {
 reindex();
 
 // ================= API + OUTBOX (Optimistic UI, sinkron latar belakang) =================
-async function api(action, data) {
-  const r = await fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, token, data }) });
-  const j = await r.json();
+async function api(action, data, ms) {
+  const ac = new AbortController(), tm = ms ? setTimeout(() => ac.abort(), ms) : 0;
+  let j;
+  try {
+    const r = await fetch(GAS_URL, { method: 'POST', signal: ac.signal, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, token, data }) });
+    j = await r.json();
+  } catch (e) { throw new Error(e.name === 'AbortError' ? 'Waktu habis (>' + ms / 1000 + ' detik). Coba foto ulang atau cek model OCR.' : 'Gagal terhubung ke server: ' + e.message); } finally { clearTimeout(tm); }
   if (j.code === 'AUTH') { keLogin('Sesi berakhir, silakan masuk lagi.'); throw new Error('AUTH'); }
   return j;
 }
@@ -274,7 +278,7 @@ function ringkas(el) {
 function compress(f) {
   return new Promise((ok, no) => {
     const i = new Image();
-    i.onload = () => { const s = Math.min(1, 1800 / Math.max(i.width, i.height)), c = document.createElement('canvas'); c.width = i.width * s; c.height = i.height * s; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', .82).split(',')[1]); };
+    i.onload = () => { const s = Math.min(1, 1600 / Math.max(i.width, i.height)), c = document.createElement('canvas'); c.width = i.width * s; c.height = i.height * s; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', .82).split(',')[1]); };
     i.onerror = no; i.src = URL.createObjectURL(f);
   });
 }
@@ -343,7 +347,7 @@ const A = {
   baca: async () => {
     U.step = 2; tampil();
     try {
-      const r = await api('ocr', { img: U.img }); if (!r.success) throw new Error(r.message);
+      const r = await api('ocr', { img: U.img }, 90000); if (!r.success) throw new Error(r.message);
       const h = r.hasil, t = x => String(x || '').trim(), nk = String(h.no_kk || '').replace(/\D/g, ''), kk = X.k.get(nk), kepala = t(h.kepala_keluarga);
       const ang = (h.anggota || []).map(a => { const nik = String(a.nik || '').replace(/\D/g, ''), l = X.w.get(nik) || {}; return { nik, nama: t(a.nama), jenis_kelamin: a.jenis_kelamin === 'P' ? 'P' : 'L', tempat_lahir: t(a.tempat_lahir), tanggal_lahir: t(a.tanggal_lahir), agama: normAgama(a.agama), hubungan_keluarga: l.hubungan_keluarga || '', nama_ayah: l.nama_ayah || '', nama_ibu: l.nama_ibu || '', nik_ayah: l.nik_ayah || '', nik_ibu: l.nik_ibu || '' }; });
       ang.forEach(a => { if (!a.hubungan_keluarga && kepala && a.nama.toUpperCase() === kepala.toUpperCase()) a.hubungan_keluarga = 'KEPALA KELUARGA'; });
