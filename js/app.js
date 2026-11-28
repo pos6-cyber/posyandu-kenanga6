@@ -1,5 +1,5 @@
 'use strict';
-const VERSI = 'v5';
+const VERSI = 'v6';
 const AGAMA_LIST = ['Islam', 'Kristen', 'Katolik', 'Hindu', 'Buddha', 'Konghucu'];
 if (!H.Warga.includes('agama')) H.Warga.push('agama'); // aman bila config.js lama
 // ================= UTIL =================
@@ -115,8 +115,27 @@ function aHamil(d) {
     j >= 0 ? H_[j] = r : H_.push(r);
   } else H_.forEach(h => { if (h.nik_ibu === d.nik && h.status === 'Aktif') h.status = 'Selesai'; });
 }
+function aEditWarga(d) {
+  const n = d.data, lama = d.nik_lama, w = S.d.Warga.find(x => x.nik === lama); if (!w) return;
+  const nm = (nikB, nikL, namaL) => { const t = S.d.Warga.find(x => x.nik === nikB); return t ? t.nama : (!nikB && nikL ? '' : namaL); };
+  const ibuL = w.nik_ibu, ayahL = w.nik_ayah;
+  Object.assign(w, { nik: n.nik, nama: n.nama, jenis_kelamin: n.jenis_kelamin, tempat_lahir: n.tempat_lahir, tanggal_lahir: n.tanggal_lahir, agama: n.agama, hubungan_keluarga: n.hubungan_keluarga, nik_ibu: n.nik_ibu, nik_ayah: n.nik_ayah, tgl_diubah: now() });
+  w.nama_ibu = nm(n.nik_ibu, ibuL, w.nama_ibu); w.nama_ayah = nm(n.nik_ayah, ayahL, w.nama_ayah);
+  S.d.Warga.forEach(x => {
+    if (n.nik !== lama) { if (x.nik_ayah === lama) x.nik_ayah = n.nik; if (x.nik_ibu === lama) x.nik_ibu = n.nik; }
+    if (x.nik_ayah === n.nik) x.nama_ayah = n.nama; if (x.nik_ibu === n.nik) x.nama_ibu = n.nama;
+  });
+  if (n.nik !== lama) { S.d.Kehamilan.forEach(h => { if (h.nik_ibu === lama) h.nik_ibu = n.nik; }); S.d.Imunisasi.forEach(i => { if (i.nik_anak === lama) i.nik_anak = n.nik; }); }
+}
+function aEditKK(d) {
+  const k = S.d.KK.find(x => x.no_kk === d.no_kk_lama); if (!k) return;
+  k.no_kk = d.no_kk; k.kepala_keluarga = d.kepala_keluarga; k.tgl_diubah = now();
+  if (d.no_kk !== d.no_kk_lama) S.d.Warga.forEach(w => { if (w.no_kk === d.no_kk_lama) w.no_kk = d.no_kk; });
+}
 function terapkan(action, d) {
-  if (action === 'saveKK') aSaveKK(d);
+  if (action === 'editWarga') aEditWarga(d);
+  else if (action === 'editKK') aEditKK(d);
+  else if (action === 'saveKK') aSaveKK(d);
   else if (action === 'setRT') { const k = X.k.get(d.no_kk); if (k) k.rt = String(d.rt); }
   else if (action === 'setHP') { const w = X.w.get(d.nik); if (w) w.no_hp = d.no_hp; }
   else if (action === 'setHamil') aHamil(d);
@@ -201,10 +220,13 @@ R.detail = el => {
   const tab = R.tab || 'diri', ibu = w.jenis_kelamin === 'P' && (w.bln || 0) >= 180, anak = w.bln != null && w.bln < BATAS_IMUN_BLN;
   const k = X.k.get(w.no_kk) || {}, kel = S.d.Warga.filter(x => x.no_kk === w.no_kk);
   let isi = '';
-  if (tab === 'diri') isi = `<div class="card"><b>${esc(w.nama)}</b> ${tags(w)}<small>${fUmur(w.bln)} · ${w.jenis_kelamin === 'P' ? 'Perempuan' : 'Laki-laki'} · ${esc(w.agama || '-')}</small>
+  if (tab === 'diri' && R.edit === 'w') isi = formEditWarga(w);
+  else if (tab === 'diri' && R.edit === 'k') isi = formEditKK(w, k);
+  else if (tab === 'diri') isi = `<div class="card"><b>${esc(w.nama)}</b> ${tags(w)}<small>${fUmur(w.bln)} · ${w.jenis_kelamin === 'P' ? 'Perempuan' : 'Laki-laki'} · ${esc(w.agama || '-')}</small>
     <p class="f">NIK</p>${w.nik}<p class="f">No. KK</p>${w.no_kk}<p class="f">Tempat, tanggal lahir</p>${esc(w.tempat_lahir)}, ${fTgl(w.tanggal_lahir)}
     <p class="f">Agama</p>${esc(w.agama || '-')}<p class="f">Ayah / Ibu</p>${esc(w.nama_ayah || '-')} / ${esc(w.nama_ibu || '-')}
     <p class="f">No. HP</p><input id="hp" type="tel" value="${esc(w.no_hp)}" placeholder="08…"><button class="btn o s" data-a="hp">Simpan No. HP</button></div>
+    <div class="card"><b>Koreksi data</b><br><br><button class="btn o s" data-a="editw">✏️ Edit data warga</button> <button class="btn o s" data-a="editk">✏️ Edit data KK</button></div>
     <div class="card"><p class="f">RT domisili</p><div class="chips">${['1', '2', '3', '4'].map(r => `<button class="chip ${k.rt === r ? 'on' : ''}" data-a="setrt" data-r="${r}">RT 0${r}</button>`).join('')}</div></div>
     <div class="card"><b>Anggota KK (${kel.length})</b>${kel.map(x => `<div class="row" data-a="buka" data-n="${x.nik}"><div>${esc(x.nama)}<small>${esc(x.hubungan_keluarga || '')}</small></div>${tags(x)}</div>`).join('')}</div>
     <button class="btn d" data-a="delw">Hapus warga ini</button>`;
@@ -213,6 +235,27 @@ R.detail = el => {
     : `<b>Tandai hamil</b><p class="f">HPHT (Hari Pertama Haid Terakhir)</p><input id="hpht" type="date" max="${hariIni()}"><button class="btn" data-a="hamil">Simpan kehamilan</button>`}</div>`; }
   el.innerHTML = `<a href="#warga" class="muted">← Daftar warga</a><div class="tabs" style="margin-top:8px"><button class="${tab === 'diri' ? 'on' : ''}" data-a="tab" data-t="diri">Data Diri</button>${anak ? `<button class="${tab === 'imun' ? 'on' : ''}" data-a="tab" data-t="imun">Imunisasi</button>` : ''}${ibu ? `<button class="${tab === 'hamil' ? 'on' : ''}" data-a="tab" data-t="hamil">Kehamilan</button>` : ''}</div>${isi}`;
 };
+function formEditWarga(w) {
+  const kel = S.d.Warga.filter(x => x.no_kk === w.no_kk && x.nik !== w.nik);
+  const op = (jk, v) => '<option value="">— tidak ada —</option>' + kel.filter(x => x.jenis_kelamin === jk).map(x => `<option value="${x.nik}" ${x.nik === v ? 'selected' : ''}>${esc(x.nama)}</option>`).join('');
+  const ag = (AGAMA_LIST.includes(w.agama) || !w.agama ? AGAMA_LIST : [...AGAMA_LIST, w.agama]).map(x => `<option ${x === w.agama ? 'selected' : ''}>${esc(x)}</option>`).join('');
+  return `<div class="card"><b>Edit data warga</b>
+  <p class="f">Nama lengkap</p><input id="e_nama" value="${esc(w.nama)}">
+  <p class="f">NIK (16 digit)</p><input id="e_nik" inputmode="numeric" value="${esc(w.nik)}">
+  <p class="f">Jenis kelamin</p><select id="e_jk"><option ${w.jenis_kelamin === 'L' ? 'selected' : ''}>L</option><option ${w.jenis_kelamin === 'P' ? 'selected' : ''}>P</option></select>
+  <p class="f">Tempat lahir</p><input id="e_tl" value="${esc(w.tempat_lahir)}">
+  <p class="f">Tanggal lahir</p><input id="e_tgl" type="date" value="${esc(w.tanggal_lahir)}">
+  <p class="f">Agama</p><select id="e_ag"><option value="">— pilih —</option>${ag}</select>
+  <p class="f">Hubungan keluarga</p><input id="e_hub" value="${esc(w.hubungan_keluarga)}">
+  <p class="f">Ibu (anggota KK yang sama)</p><select id="e_ibu">${op('P', w.nik_ibu)}</select>
+  <p class="f">Ayah (anggota KK yang sama)</p><select id="e_ayah">${op('L', w.nik_ayah)}</select>
+  <button class="btn" data-a="simpanw">Simpan perubahan</button><br><button class="btn o" data-a="batale">Batal</button></div>`;
+}
+function formEditKK(w, k) {
+  return `<div class="card"><b>Edit data KK</b><p class="f">Nomor KK (16 digit)</p><input id="k_no" inputmode="numeric" value="${esc(w.no_kk)}">
+  <p class="f">Nama kepala keluarga</p><input id="k_kep" value="${esc((k || {}).kepala_keluarga || '')}">
+  <button class="btn" data-a="simpank">Simpan perubahan</button><br><button class="btn o" data-a="batale">Batal</button></div>`;
+}
 function imunForm(w) {
   const rec = (X.imun.get(w.nik) || []).sort((a, b) => a.tanggal_diberikan.localeCompare(b.tanggal_diberikan));
   const tot = Object.values(VAKSIN).reduce((a, b) => a + b, 0), pct = Math.round(rec.length / tot * 100);
@@ -335,9 +378,26 @@ const A = {
   kat: b => { F.kat.has(b.dataset.k) ? F.kat.delete(b.dataset.k) : F.kat.add(b.dataset.k); F.lim = 80; isiWarga(); },
   frt: b => { F.rt = b.dataset.r; F.lim = 80; isiWarga(); },
   lagi: () => { F.lim += 80; isiWarga(); },
-  buka: b => { R.tab = 'diri'; go('detail/' + b.dataset.n); },
-  bukaimun: b => { R.tab = 'imun'; go('detail/' + b.dataset.n); },
-  tab: b => { R.tab = b.dataset.t; tampil(); },
+  buka: b => { R.tab = 'diri'; R.edit = ''; go('detail/' + b.dataset.n); },
+  bukaimun: b => { R.tab = 'imun'; R.edit = ''; go('detail/' + b.dataset.n); },
+  tab: b => { R.tab = b.dataset.t; R.edit = ''; tampil(); },
+  editw: () => { R.edit = 'w'; tampil(); }, editk: () => { R.edit = 'k'; tampil(); }, batale: () => { R.edit = ''; tampil(); },
+  simpanw: () => {
+    const w = X.w.get(arg), v = id => $('#' + id).value.trim();
+    const n = { nik: v('e_nik').replace(/\D/g, ''), nama: v('e_nama'), jenis_kelamin: $('#e_jk').value, tempat_lahir: v('e_tl'), tanggal_lahir: $('#e_tgl').value, agama: $('#e_ag').value, hubungan_keluarga: v('e_hub'), nik_ibu: $('#e_ibu').value, nik_ayah: $('#e_ayah').value };
+    if (!is16(n.nik)) return toast('NIK harus 16 digit', 1);
+    if (!n.nama) return toast('Nama wajib diisi', 1);
+    if (n.nik !== w.nik && X.w.has(n.nik)) return toast('NIK sudah dipakai warga lain', 1);
+    const lama = arg; arg = n.nik; if (n.nik !== lama) history.replaceState(null, '', '#detail/' + n.nik);
+    R.edit = ''; aksi('editWarga', { nik_lama: lama, data: n }); toast('Data diperbarui');
+  },
+  simpank: () => {
+    const w = X.w.get(arg), k = X.k.get(w.no_kk), no = $('#k_no').value.replace(/\D/g, ''), kep = $('#k_kep').value.trim();
+    if (!k) return toast('KK tidak ditemukan', 1);
+    if (!is16(no)) return toast('Nomor KK harus 16 digit', 1);
+    if (no !== w.no_kk && X.k.has(no)) return toast('Nomor KK sudah terdaftar', 1);
+    R.edit = ''; aksi('editKK', { no_kk_lama: w.no_kk, no_kk: no, kepala_keluarga: kep }); toast('Data KK diperbarui');
+  },
   hp: () => { aksi('setHP', { nik: arg, no_hp: $('#hp').value.trim() }); toast('No. HP disimpan'); },
   setrt: b => aksi('setRT', { no_kk: X.w.get(arg).no_kk, rt: b.dataset.r }),
   delw: () => { if (confirm('Hapus warga ini beserta riwayat imunisasi & kehamilannya?')) { const n = arg; go('warga'); aksi('delWarga', { nik: n }); toast('Warga dihapus'); } },
