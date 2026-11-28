@@ -1,5 +1,7 @@
 'use strict';
-const VERSI = 'v4';
+const VERSI = 'v5';
+const AGAMA_LIST = ['Islam', 'Kristen', 'Katolik', 'Hindu', 'Buddha', 'Konghucu'];
+if (!H.Warga.includes('agama')) H.Warga.push('agama'); // aman bila config.js lama
 // ================= UTIL =================
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
@@ -239,7 +241,7 @@ function formKK(el) {
   const ada = X.k.get(d.kk.no_kk), dws = a => (umur(a.tanggal_lahir) || 0) >= 180;
   const ibu = d.anggota.filter(a => a.jenis_kelamin === 'P' && dws(a)), ayah = d.anggota.filter(a => a.jenis_kelamin === 'L' && dws(a));
   const opsi = (L, v) => '<option value="">— pilih —</option>' + L.filter(x => is16(x.nik)).map(x => `<option value="${x.nik}" ${x.nik === v ? 'selected' : ''}>${esc(x.nama)}</option>`).join('');
-  const agm = v => (AGAMA.includes(v) || !v ? AGAMA : [...AGAMA, v]).map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('');
+  const agm = v => (AGAMA_LIST.includes(v) || !v ? AGAMA_LIST : [...AGAMA_LIST, v]).map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('');
   el.innerHTML = `${ada ? `<div class="card" style="background:var(--b2)"><b>KK sudah terdaftar</b><small>Anggota baru akan ditambahkan tanpa duplikasi NIK. Data lama (HPHT, imunisasi) tetap aman.</small></div>` : ''}
   <div class="card"><b>Informasi dokumen</b><p class="f ${c(d.kk.no_kk, 'n')}">Nomor KK (16 digit)</p><input class="${c(d.kk.no_kk, 'n')}" inputmode="numeric" data-k="no_kk" value="${esc(d.kk.no_kk)}">
   <p class="f">Kepala keluarga</p><input data-k="kepala_keluarga" value="${esc(d.kk.kepala_keluarga)}">
@@ -253,7 +255,7 @@ function formKK(el) {
   ${anak ? `<p class="f ${b < 12 && !a.nik_ibu ? 'bad' : ''}">Ibu (agar status Busui terdeteksi)</p><select data-i="${i}" data-k="nik_ibu">${opsi(ibu, a.nik_ibu)}</select><p class="f">Ayah</p><select data-i="${i}" data-k="nik_ayah">${opsi(ayah, a.nik_ayah)}</select>` : ''}</div>`; }).join('')}
   <button class="btn o" data-a="tambaha">+ Tambah anggota manual</button><br><button class="btn" data-a="tinjau">Tinjau & Simpan →</button>`;
 }
-const normAgama = s => { const t = String(s || '').trim(), l = t.toLowerCase(); return AGAMA.find(x => l.startsWith(x.toLowerCase())) || t; };
+const normAgama = s => { const t = String(s || '').trim(), l = t.toLowerCase(); return AGAMA_LIST.find(x => l.startsWith(x.toLowerCase())) || t; };
 function autoOrtu(A) {
   const dws = a => (umur(a.tanggal_lahir) || 0) >= 180, ibu = A.filter(a => a.jenis_kelamin === 'P' && dws(a)), ayah = A.filter(a => a.jenis_kelamin === 'L' && dws(a));
   const kepala = A.find(a => a.hubungan_keluarga === 'KEPALA KELUARGA');
