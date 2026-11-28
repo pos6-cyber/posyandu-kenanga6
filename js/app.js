@@ -1,4 +1,5 @@
 'use strict';
+const VERSI = 'v4';
 // ================= UTIL =================
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
@@ -10,7 +11,7 @@ const fUmur = b => b == null ? '-' : b < 12 ? b + ' bln' : Math.floor(b / 12) + 
 const fTgl = iso => iso ? iso.split('-').reverse().join('-') : '-';
 const addHari = (iso, n) => new Date(new Date(iso + 'T00:00:00Z').getTime() + n * 864e5).toISOString().slice(0, 10);
 const is16 = v => /^\d{16}$/.test(String(v || ''));
-let tT; const toast = (m, e) => { const t = $('#toast'); t.textContent = m; t.className = 'show' + (e ? ' err' : ''); clearTimeout(tT); tT = setTimeout(() => t.className = '', 2600); };
+let tT; const toast = (m, e) => { const t = $('#toast'); t.textContent = m; t.className = 'show' + (e ? ' err' : ''); clearTimeout(tT); tT = setTimeout(() => t.className = '', e ? 8000 : 2600); };
 
 // ================= STATE (cache lokal = tampil instan) =================
 let S = { d: { KK: [], Warga: [], Kehamilan: [], Imunisasi: [] }, rev: -1, cfg: { nama: 'Posyandu Kenanga 6', rw: '' } };
@@ -154,7 +155,7 @@ function tampil() {
   if ($('#app').hidden) return;
   document.querySelectorAll('main > section').forEach(s => s.hidden = s.id !== 'p-' + cur);
   document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.dataset.n === cur || (cur === 'detail' && a.dataset.n === 'warga')));
-  $('#hSub').textContent = PAGES[cur];
+  $('#hSub').textContent = PAGES[cur] + ' · ' + VERSI;
   R[cur]($('#p-' + cur));
 }
 window.addEventListener('hashchange', navigasi);
@@ -230,7 +231,7 @@ let U = { step: 0, img: null, d: null };
 R.unggah = el => {
   if (U.step === 0) el.innerHTML = `<div class="card"><b>Langkah 1 — Foto Kartu Keluarga</b><p class="muted">Pastikan KK terlihat utuh, terang, dan tidak miring.</p><button class="btn" data-a="cam">📷 Ambil Foto</button><br><button class="btn o" data-a="gal">🖼️ Pilih dari Galeri</button></div>`;
   else if (U.step === 1) el.innerHTML = `<div class="card"><img class="prev" src="data:image/jpeg;base64,${U.img}"><br><button class="btn" data-a="baca">✨ Baca Otomatis</button><br><button class="btn o" data-a="ulang">Ulangi Foto</button></div>`;
-  else if (U.step === 2) el.innerHTML = `<div class="skel"></div><div class="skel"></div><div class="skel"></div><p class="muted" style="text-align:center">Membaca KK… biasanya 5–15 detik</p>`;
+  else if (U.step === 2) el.innerHTML = `<div class="skel"></div><div class="skel"></div><div class="skel"></div><p class="muted" style="text-align:center">Membaca KK… biasanya 5–15 detik<br><b id="el">0</b> detik berlalu</p>`;
   else if (U.step === 3) formKK(el); else ringkas(el);
 };
 function formKK(el) {
@@ -346,6 +347,7 @@ const A = {
   ulang: () => { U = { step: 0, img: null, d: null }; tampil(); },
   baca: async () => {
     U.step = 2; tampil();
+    const t0 = Date.now(), iv = setInterval(() => { const e = $('#el'); if (e) e.textContent = Math.round((Date.now() - t0) / 1000); }, 1000);
     try {
       const r = await api('ocr', { img: U.img }, 120000); if (!r.success) throw new Error(r.message);
       const h = r.hasil, t = x => String(x || '').trim(), nk = String(h.no_kk || '').replace(/\D/g, ''), kk = X.k.get(nk), kepala = t(h.kepala_keluarga);
@@ -355,7 +357,7 @@ const A = {
       U.d = { kk: { no_kk: nk, kepala_keluarga: kepala, alamat: kk ? kk.alamat : '', rt: kk ? kk.rt : '' }, anggota: ang };
       U.step = 3;
     } catch (e) { if (e.message !== 'AUTH') { toast('Gagal membaca: ' + e.message, 1); U.step = 1; } }
-    tampil();
+    clearInterval(iv); tampil();
   },
   urt: b => { U.d.kk.rt = b.dataset.r; tampil(); },
   hapusa: b => { U.d.anggota.splice(+b.dataset.i, 1); tampil(); },
